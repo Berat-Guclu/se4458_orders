@@ -108,8 +108,9 @@ def handle_http(e):
             password=d.get('password')
             if not isinstance(password,str) or not hmac.compare_digest(digest(password),PASSWORD):return response({},401)
             token=secrets.token_urlsafe(32)
-            save('session-'+digest(token),dict(nonce=secrets.token_hex(24),version=PASSWORD),SESSION_SECONDS)
-            return response({},cookie=token)
+            nonce=secrets.token_hex(24)
+            save('session-'+digest(token),dict(nonce=nonce,version=PASSWORD),SESSION_SECONDS)
+            return response(dict(nonce=nonce),cookie=token)
     cookies=SimpleCookie()
     for part in e.get('cookies',[]):cookies.load(part)
     token=cookies[COOKIE].value if COOKIE in cookies else ''
@@ -121,7 +122,10 @@ def handle_http(e):
     if method=='GET':
         row=client('dynamodb').get_item(TableName=TABLE,Key={'id':{'S':SITE}},ConsistentRead=True)['Item']
         html=gzip.decompress(row['page']['B']).decode()
-        return response(html.replace('const liveNonce=""','const liveNonce='+json.dumps(auth['nonce'])),html=True)
+        boot='const liveNonce='+json.dumps(auth['nonce'])
+        if 'entered' in (e.get('queryStringParameters') or {}):
+            boot+="\ntry{history.replaceState(null,'','/'+location.hash)}catch{}"
+        return response(html.replace('const liveNonce=""',boot),html=True)
     if headers.get('x-demo')!=auth['nonce']:return response({},403)
     if path=='/logout':
         client('dynamodb').delete_item(TableName=TABLE,Key={'id':{'S':key}})

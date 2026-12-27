@@ -13,13 +13,43 @@ input{border:1px solid #42516a;background:#121c2a;color:inherit}button{cursor:po
 <form method="post" action="/login"><label for="pass">Sunum parolası</label><input id="pass" type="password" autocomplete="current-password" required maxlength="100"><button>Sunumu aç →</button><p role="alert"></p></form></main>
 <script>
 const form=document.querySelector('form'),btn=form.querySelector('button'),msg=form.querySelector('p')
+const password=document.querySelector('#pass')
+const cookieMessage='Parola doğru ancak tarayıcı oturumu saklamadı. Bu site için çerezlere izin verip tekrar dene.'
+if(new URLSearchParams(location.search).has('entered'))msg.textContent=cookieMessage
 form.onsubmit=async e=>{
- e.preventDefault();btn.disabled=true;msg.textContent=''
+ e.preventDefault()
+ if(btn.disabled)return
+ btn.disabled=true
+ btn.textContent='Oturum açılıyor…'
+ msg.textContent=''
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),18000)
+ const post=(url,body,headers={})=>fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
+   headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)})
  try{
- const res=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.querySelector('#pass').value.trim()})})
- if(res.ok){location.reload();return}
- msg.textContent=res.status===401?'Parola hatalı. Tekrar dene.':'Giriş yapılamadı. Biraz sonra tekrar dene.'
- }catch{msg.textContent='Bağlantını kontrol et.'}
- btn.disabled=false
+   const res=await post('/login',{password:password.value.trim()})
+   if(!res.ok){
+     msg.textContent=res.status===401?'Parola hatalı. Tekrar dene.':res.status===429?'Çok hızlı denedin. Birkaç saniye bekle.':'Giriş yapılamadı. Biraz sonra tekrar dene.'
+     return
+   }
+   const {nonce}=await res.json()
+   password.value=''
+   const check=await post('/api',{op:'info'},{'X-Demo':nonce})
+   if(!check.ok){
+     msg.textContent=check.status===401?cookieMessage:'Oturum doğrulanamadı. Sayfayı yeni sekmede açıp tekrar dene.'
+     return
+   }
+   // Use a new same-origin navigation even after an external link, preserving the requested slide.
+   const target=new URL('/index.html',location.origin)
+   target.searchParams.set('entered',Date.now().toString())
+   target.hash=location.hash
+   location.replace(target.href)
+ }catch{
+   msg.textContent='Bağlantı kurulamadı. Tekrar dene.'
+ }finally{
+   clearTimeout(timer)
+   btn.disabled=false
+   btn.textContent='Sunumu aç →'
+ }
 }
 </script></html>
