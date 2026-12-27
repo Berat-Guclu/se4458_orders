@@ -1,0 +1,9 @@
+{
+  "generatedAt": "2026-12-27T09:54:27.209+00:00",
+  "periodStart": "2026-12-27T00:00:00Z",
+  "totalProcessed": 9,
+  "successful": 5,
+  "rejected": 4,
+  "totalRevenueCents": 180500,
+  "totalRevenueUSD": "1805.00"
+}

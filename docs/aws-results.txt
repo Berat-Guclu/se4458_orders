@@ -1,0 +1,12 @@
+2026-12-27T09:54:35.542032+00:00
+T01 T01-valid.json | CONFIRMED | P100=99
+T02 T02-invalid.json | REJECTED | P100=99
+T03 T03-stock.json | REJECTED | P100=99
+T04 T04-blocked.json | REJECTED | P100=99
+T05 T05-multiple.json | CONFIRMED | P100=97
+T06 T06-retry.json | CONFIRMED | P100=96
+T07 T07-declined.json | REJECTED | P100=96
+T08 T08-duplicate.json | DUPLICATE | P100=96
+T09 T09-inventory.json | CONFIRMED | P100=94
+T10 T10-history.json | CONFIRMED | P100=93
+T11 Scheduler | {"generatedAt": "2026-12-27T09:54:27.209+00:00", "periodStart": "2026-12-27T00:00:00Z", "totalProcessed": 9, "successful": 5, "rejected": 4, "totalRevenueCents": 180500, "totalRevenueUSD": "1805.00", "key": "reports/2026-12-27/2026-12-27T09-54-27.209+00-00.json"}

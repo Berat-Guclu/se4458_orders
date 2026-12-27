@@ -1,0 +1,7 @@
+[
+  {"pk":"CUSTOMER#CUST-101","sk":"META","customerId":"CUST-101","name":"Deniz Kaya","eligible":true},
+  {"pk":"CUSTOMER#CUST-102","sk":"META","customerId":"CUST-102","name":"Can Eren","eligible":false},
+  {"pk":"PRODUCT#P100","sk":"META","productId":"P100","name":"Monitor","unitPriceCents":25000,"stock":100},
+  {"pk":"PRODUCT#P200","sk":"META","productId":"P200","name":"Keyboard","unitPriceCents":10000,"stock":100},
+  {"pk":"PRODUCT#P300","sk":"META","productId":"P300","name":"Mouse","unitPriceCents":3500,"stock":1}
+]

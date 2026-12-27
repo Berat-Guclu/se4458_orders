@@ -1,0 +1,311 @@
+{
+  "StartAt": "Read and validate",
+  "States": {
+    "Read and validate": {
+      "Type": "Task",
+      "Resource": "${ValidateArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Valid order?",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Technical failure"
+        }
+      ]
+    },
+    "Valid order?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.status",
+          "StringEquals": "DUPLICATE",
+          "Next": "Duplicate ignored"
+        },
+        {
+          "Variable": "$.status",
+          "StringEquals": "INVALID",
+          "Next": "Commit decision"
+        }
+      ],
+      "Default": "Check customer and stock"
+    },
+    "Check customer and stock": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "Check eligibility",
+          "States": {
+            "Check eligibility": {
+              "Type": "Task",
+              "Resource": "${CustomerArn}",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "States.TaskFailed"
+                  ],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "Check products",
+          "States": {
+            "Check products": {
+              "Type": "Map",
+              "ItemsPath": "$.items",
+              "MaxConcurrency": 5,
+              "ItemProcessor": {
+                "StartAt": "Read product",
+                "States": {
+                  "Read product": {
+                    "Type": "Task",
+                    "Resource": "${ProductArn}",
+                    "Retry": [
+                      {
+                        "ErrorEquals": [
+                          "States.TaskFailed"
+                        ],
+                        "IntervalSeconds": 2,
+                        "MaxAttempts": 2,
+                        "BackoffRate": 2
+                      }
+                    ],
+                    "End": true
+                  }
+                },
+                "ProcessorConfig": {
+                  "Mode": "INLINE"
+                }
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.checks",
+      "Next": "Price order",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Technical failure"
+        }
+      ]
+    },
+    "Price order": {
+      "Type": "Task",
+      "Resource": "${PriceArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Eligible and available?",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Technical failure"
+        }
+      ]
+    },
+    "Eligible and available?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.reason",
+          "IsPresent": true,
+          "Next": "Commit decision"
+        }
+      ],
+      "Default": "Authorize payment"
+    },
+    "Authorize payment": {
+      "Type": "Task",
+      "Resource": "${PaymentArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "TemporaryPayment",
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Commit decision",
+      "Parameters": {
+        "order.$": "$",
+        "attempt.$": "$$.State.RetryCount"
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "TemporaryPayment"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Payment exhausted"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Technical failure"
+        }
+      ]
+    },
+    "Payment exhausted": {
+      "Type": "Pass",
+      "Result": "PAYMENT_RETRIES_EXHAUSTED",
+      "ResultPath": "$.reason",
+      "Next": "Commit decision"
+    },
+    "Commit decision": {
+      "Type": "Task",
+      "Resource": "${CommitArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Already processed?",
+      "ResultPath": "$.decision",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Technical failure"
+        }
+      ]
+    },
+    "Already processed?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.decision.status",
+          "StringEquals": "DUPLICATE",
+          "Next": "Duplicate ignored"
+        }
+      ],
+      "Default": "Notify customer"
+    },
+    "Notify customer": {
+      "Type": "Task",
+      "Resource": "${NotifyArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Outcome",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Defer notification"
+        }
+      ]
+    },
+    "Defer notification": {
+      "Type": "Task",
+      "Resource": "${NotifyArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Outcome",
+      "Parameters": {
+        "decision.$": "$.decision",
+        "defer": true
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Technical failure"
+        }
+      ]
+    },
+    "Outcome": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.status",
+          "StringEquals": "CONFIRMED",
+          "Next": "Order confirmed"
+        }
+      ],
+      "Default": "Order rejected"
+    },
+    "Order confirmed": {
+      "Type": "Succeed"
+    },
+    "Duplicate ignored": {
+      "Type": "Succeed"
+    },
+    "Order rejected": {
+      "Type": "Fail",
+      "Error": "OrderRejected",
+      "CausePath": "$.reason"
+    },
+    "Technical failure": {
+      "Type": "Fail",
+      "Error": "OperationalError",
+      "CausePath": "$.error.Error"
+    }
+  },
+  "TimeoutSeconds": 600
+}

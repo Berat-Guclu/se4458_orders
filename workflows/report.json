@@ -1,0 +1,59 @@
+{
+  "StartAt": "Summarize UTC day",
+  "States": {
+    "Summarize UTC day": {
+      "Type": "Task",
+      "Resource": "${ReportArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Store JSON in S3",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Report failed"
+        }
+      ]
+    },
+    "Store JSON in S3": {
+      "Type": "Task",
+      "Resource": "${PublishArn}",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "End": true,
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Report failed"
+        }
+      ]
+    },
+    "Report failed": {
+      "Type": "Fail",
+      "Error": "ReportError",
+      "CausePath": "$.error.Error"
+    }
+  },
+  "TimeoutSeconds": 600
+}
